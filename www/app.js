@@ -68,6 +68,16 @@
     return !!(window.Capacitor && typeof window.Capacitor.isNativePlatform === 'function' && window.Capacitor.isNativePlatform());
   }
 
+  /** Ghi một hoạt động luyện tập (dùng cho tab Tiến bộ). */
+  function logActivity(type, data) {
+    var log = Store.get('activityLog', []);
+    var entry = { t: Date.now(), type: type };
+    for (var k in data) if (Object.prototype.hasOwnProperty.call(data, k)) entry[k] = data[k];
+    log.push(entry);
+    Store.set('activityLog', log.slice(-2000));
+    document.dispatchEvent(new CustomEvent('activity-logged', { detail: entry }));
+  }
+
   var currentView = 'tuner';
 
   /* =====================================================================
@@ -588,6 +598,7 @@
           }
           r.date = new Date().toISOString();
           Store.set('vocalRange', r);
+          if (r.low != null && r.high != null) logActivity('range', { low: r.low, high: r.high });
           toast((kind === 'low' ? 'Nốt trầm nhất: ' : 'Nốt cao nhất: ') + PP.midiToLabel(midi));
           render();
         }
@@ -687,7 +698,7 @@
       results.push({ round: round, sustain: sustain, sd: sd, stability: stability, score: score });
     }
 
-    function showResults() {
+    function showResults(final) {
       if (!results.length) return;
       var html = '';
       var scores = [];
@@ -704,9 +715,12 @@
         var avg = Math.round(scores.reduce(function (a, b) { return a + b; }, 0) / scores.length);
         var verdict = avg >= 80 ? 'Cột hơi rất đều!' : avg >= 60 ? 'Khá tốt, cố giữ luồng hơi ổn định hơn.' : 'Cần luyện thêm: xì hơi nhẹ, đều và kéo dài.';
         html = '<strong>Điểm trung bình: ' + avg + '/100</strong><div class="hint" style="margin:4px 0 8px">' + verdict + '</div>' + html;
-        var hist = Store.get('breathHistory', []);
-        hist.push({ date: new Date().toISOString(), score: avg });
-        Store.set('breathHistory', hist.slice(-50));
+        if (final) {
+          var hist = Store.get('breathHistory', []);
+          hist.push({ date: new Date().toISOString(), score: avg });
+          Store.set('breathHistory', hist.slice(-50));
+          logActivity('breath', { score: avg });
+        }
       }
       el.result.innerHTML = html;
       el.result.classList.remove('hidden');
@@ -728,7 +742,7 @@
           setPhase(phaseIdx + 1);
         } else {
           evaluateExhale();
-          showResults();
+          showResults(round >= totalRounds);
           if (round < totalRounds) {
             round++;
             el.round.textContent = 'Hiệp ' + round + '/' + totalRounds;
@@ -929,6 +943,7 @@
       var hist = Store.get('matchHistory', []);
       hist.push({ label: PP.midiToLabel(target), score: score, date: Date.now() });
       Store.set('matchHistory', hist.slice(-100));
+      logActivity('match', { score: score, note: target });
       renderHistory();
     }
 
@@ -964,8 +979,22 @@
 
   /* ---------- C3: Chạy gam ---------- */
   (function ScaleDrill() {
-    var STEPS = [0, 2, 4, 5, 7, 5, 4, 2, 0];
-    var LABELS = ['Đô', 'Rê', 'Mi', 'Pha', 'Son', 'Pha', 'Mi', 'Rê', 'Đô'];
+    var PATTERNS = {
+      five: { name: 'Đô–Rê–Mi–Pha–Son–Pha–Mi–Rê–Đô', steps: [0, 2, 4, 5, 7, 5, 4, 2, 0] },
+      arp: { name: 'Hợp âm rải 1–3–5–8–5–3–1', steps: [0, 4, 7, 12, 7, 4, 0] },
+      major: { name: 'Gam trưởng 1 quãng tám lên xuống', steps: [0, 2, 4, 5, 7, 9, 11, 12, 11, 9, 7, 5, 4, 2, 0] },
+      minor: { name: 'Gam thứ 5 nốt', steps: [0, 2, 3, 5, 7, 5, 3, 2, 0] },
+      third: { name: 'Nhảy quãng ba 1–3–2–4–3–5–4–2–1', steps: [0, 4, 2, 5, 4, 7, 5, 2, 0] },
+      trill: { name: 'Lip trill / rung môi 1–5–1', steps: [0, 7, 0] }
+    };
+    var SOLF = ['Đô', 'Rê♭', 'Rê', 'Mi♭', 'Mi', 'Pha', 'Pha#', 'Son', 'La♭', 'La', 'Si♭', 'Si'];
+    var STEPS = PATTERNS.five.steps;
+    var LABELS = [];
+    function setPattern(key) {
+      STEPS = (PATTERNS[key] || PATTERNS.five).steps;
+      LABELS = STEPS.map(function (s) { return SOLF[s % 12]; });
+    }
+    setPattern('five');
     var el = {
       notes: $('#scaleNotes'),
       root: $('#scaleRoot'),
@@ -998,6 +1027,7 @@
 
     function renderChips() {
       el.notes.innerHTML = '';
+      el.notes.style.gridTemplateColumns = 'repeat(' + Math.min(STEPS.length, 9) + ', 1fr)';
       STEPS.forEach(function (s, i) {
         var d = document.createElement('div');
         d.className = 'scale-chip';
@@ -1038,11 +1068,12 @@
       var judged = notes.filter(function (n) { return n.cents != null; });
       var good = judged.filter(function (n) { return Math.abs(n.cents) < 15; }).length;
       var avg = judged.length ? judged.reduce(function (a, n) { return a + Math.abs(n.cents); }, 0) / judged.length : null;
-      summaries.push({ round: roundNum, root: root, good: good, heard: judged.length, avg: avg });
+      summaries.push({ round: roundNum, root: root, good: good, heard: judged.length, avg: avg, total: STEPS.length });
+      if (judged.length) logActivity('scale', { good: good, total: STEPS.length, avg: Math.round(avg) });
       var html = '';
       summaries.slice(-6).forEach(function (s) {
         html += '<div>Lượt ' + s.round + ' (gốc ' + PP.midiToLabel(s.root) + '): ' +
-          (s.heard ? '<b>' + s.good + '/9</b> nốt chuẩn · lệch TB ' + Math.round(s.avg) + ' cents' : 'không nghe thấy giọng') + '</div>';
+          (s.heard ? '<b>' + s.good + '/' + s.total + '</b> nốt chuẩn · lệch TB ' + Math.round(s.avg) + ' cents' : 'không nghe thấy giọng') + '</div>';
       });
       el.result.innerHTML = html;
       el.result.classList.remove('hidden');
@@ -1067,7 +1098,7 @@
         if (el.ascend.checked) {
           var r = getRange();
           var maxTop = r.measured ? r.high : 79;
-          if (root + 1 + 7 > maxTop) {
+          if (root + 1 + Math.max.apply(null, STEPS) > maxTop) {
             stop();
             toast('Đã chạm nốt cao nhất trong quãng giọng của bạn. Nghỉ ngơi nhé!');
             return;
@@ -1145,471 +1176,22 @@
     });
 
     drillHooks.scale = { stop: stop };
+    var patSel = $('#scalePattern');
+    Object.keys(PATTERNS).forEach(function (k) {
+      var o = document.createElement('option');
+      o.value = k;
+      o.textContent = PATTERNS[k].name;
+      patSel.appendChild(o);
+    });
+    patSel.value = PATTERNS[Store.get('scalePattern', 'five')] ? Store.get('scalePattern', 'five') : 'five';
+    setPattern(patSel.value);
+    patSel.addEventListener('change', function () {
+      Store.set('scalePattern', patSel.value);
+      setPattern(patSel.value);
+      if (!running) renderChips();
+    });
     fillRootOptions();
     renderChips();
-  })();
-
-  /* =====================================================================
-   * MODULE D — Phòng thu
-   * ===================================================================== */
-  (function StudioModule() {
-    var el = {
-      file: $('#beatFile'),
-      name: $('#beatName'),
-      audio: $('#beatAudio'),
-      seek: $('#seekBar'),
-      loopRegion: $('#loopRegion'),
-      cur: $('#timeCur'),
-      dur: $('#timeDur'),
-      loopInfo: $('#loopInfo'),
-      play: $('#btnPlay'),
-      back: $('#btnBack5'),
-      fwd: $('#btnFwd5'),
-      a: $('#btnLoopA'),
-      b: $('#btnLoopB'),
-      clear: $('#btnLoopClear'),
-      speed: $('#speedSlider'),
-      speedVal: $('#speedValue'),
-      beatVol: $('#beatVol'),
-      vocalVol: $('#vocalVol'),
-      canvas: $('#pitchCanvas'),
-      wave: $('#waveCanvas'),
-      graphNote: $('#graphNote'),
-      rec: $('#btnRecord'),
-      recTimer: $('#recTimer'),
-      recList: $('#recList')
-    };
-    var audio = el.audio;
-    var beatUrl = null, beatLoaded = false, beatFileName = '';
-    var beatSource = null, beatGain = null, beatRecGain = null, recDest = null, vocalRecGain = null;
-    var loopA = null, loopB = null;
-    var seeking = false;
-    var raf = 0;
-    var history = [];        // [{t, m, c}]
-    var HISTORY_MS = 8000;
-    var recorder = null, recChunks = [], recStart = 0, recCount = 0;
-    var recMime = '';
-
-    /* ----- Đồ thị âm thanh ----- */
-    function ensureGraph() {
-      var ctx = Engine.getContext();
-      if (!recDest) {
-        recDest = ctx.createMediaStreamDestination();
-        vocalRecGain = ctx.createGain();
-        vocalRecGain.gain.value = +el.vocalVol.value;
-        vocalRecGain.connect(recDest);
-      }
-      if (!beatSource) {
-        beatSource = ctx.createMediaElementSource(audio);
-        beatGain = ctx.createGain();
-        beatGain.gain.value = +el.beatVol.value;
-        beatRecGain = ctx.createGain();
-        beatRecGain.gain.value = +el.beatVol.value;
-        beatSource.connect(beatGain);
-        beatGain.connect(ctx.destination);
-        beatSource.connect(beatRecGain);
-        beatRecGain.connect(recDest);
-      }
-    }
-
-    function setTransportEnabled(on) {
-      [el.play, el.back, el.fwd, el.a, el.b, el.seek].forEach(function (b) { b.disabled = !on; });
-      el.clear.disabled = !on || (loopA == null && loopB == null);
-    }
-
-    /* ----- Nạp file beat ----- */
-    el.file.addEventListener('change', function () {
-      var f = el.file.files && el.file.files[0];
-      if (!f) return;
-      try { ensureGraph(); } catch (e) { return; }
-      if (beatUrl) URL.revokeObjectURL(beatUrl);
-      beatUrl = URL.createObjectURL(f);
-      beatFileName = f.name.replace(/\.[^.]+$/, '');
-      audio.pause();
-      audio.src = beatUrl;
-      audio.load();
-      el.name.textContent = '🎵 ' + f.name;
-      beatLoaded = false;
-      clearLoop();
-      setTransportEnabled(false);
-      el.file.value = '';
-    });
-
-    audio.addEventListener('loadedmetadata', function () {
-      beatLoaded = true;
-      el.dur.textContent = fmtTime(audio.duration);
-      applySpeed();
-      setTransportEnabled(true);
-      toast('Đã nạp beat. Bấm ▶ để phát.');
-    });
-    audio.addEventListener('error', function () {
-      if (!audio.src) return;
-      toast('Không đọc được file nhạc này. Hãy thử file .mp3 hoặc .wav khác.', true);
-      setTransportEnabled(false);
-    });
-    audio.addEventListener('play', function () { el.play.textContent = '⏸'; el.play.setAttribute('aria-label', 'Tạm dừng'); });
-    audio.addEventListener('pause', function () { el.play.textContent = '▶'; el.play.setAttribute('aria-label', 'Phát'); });
-    audio.addEventListener('ended', function () {
-      if (recorder && recorder.state === 'recording') stopRecording();
-    });
-
-    function togglePlay() {
-      if (!beatLoaded) return;
-      Engine.getContext();
-      if (audio.paused) {
-        audio.play().catch(function (e) { toast('Không phát được: ' + e.message, true); });
-      } else {
-        audio.pause();
-      }
-    }
-    el.play.addEventListener('click', togglePlay);
-    el.back.addEventListener('click', function () { audio.currentTime = Math.max(0, audio.currentTime - 5); });
-    el.fwd.addEventListener('click', function () { audio.currentTime = Math.min(audio.duration || 0, audio.currentTime + 5); });
-
-    el.seek.addEventListener('input', function () {
-      seeking = true;
-      if (audio.duration) el.cur.textContent = fmtTime(el.seek.value / 1000 * audio.duration);
-    });
-    el.seek.addEventListener('change', function () {
-      if (audio.duration) audio.currentTime = el.seek.value / 1000 * audio.duration;
-      seeking = false;
-    });
-
-    /* ----- Tốc độ phát ----- */
-    function applySpeed() {
-      var v = +el.speed.value;
-      el.speedVal.textContent = v.toFixed(2) + 'x';
-      if ('preservesPitch' in audio) audio.preservesPitch = true;
-      if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
-      audio.playbackRate = v;
-    }
-    el.speed.addEventListener('input', applySpeed);
-
-    /* ----- Âm lượng ----- */
-    el.beatVol.addEventListener('input', function () {
-      if (beatGain) beatGain.gain.value = +el.beatVol.value;
-      if (beatRecGain) beatRecGain.gain.value = +el.beatVol.value;
-    });
-    el.vocalVol.addEventListener('input', function () {
-      if (vocalRecGain) vocalRecGain.gain.value = +el.vocalVol.value;
-    });
-
-    /* ----- A-B Loop ----- */
-    function renderLoop() {
-      var d = audio.duration;
-      el.a.classList.toggle('active', loopA != null);
-      el.b.classList.toggle('active', loopB != null);
-      el.a.textContent = loopA != null ? '[A] ' + fmtTime(loopA) : '[A]';
-      el.b.textContent = loopB != null ? '[B] ' + fmtTime(loopB) : '[B]';
-      el.clear.disabled = !beatLoaded || (loopA == null && loopB == null);
-      if (loopA != null && loopB != null && d) {
-        el.loopRegion.classList.remove('hidden');
-        el.loopRegion.style.left = (loopA / d * 100) + '%';
-        el.loopRegion.style.width = ((loopB - loopA) / d * 100) + '%';
-        el.loopInfo.textContent = '🔁 ' + fmtTime(loopA) + ' → ' + fmtTime(loopB);
-      } else {
-        el.loopRegion.classList.add('hidden');
-        el.loopInfo.textContent = loopA != null ? 'A: ' + fmtTime(loopA) : '';
-      }
-    }
-    function clearLoop() { loopA = null; loopB = null; renderLoop(); }
-
-    el.a.addEventListener('click', function () {
-      loopA = audio.currentTime;
-      if (loopB != null && loopB <= loopA + 0.3) loopB = null;
-      renderLoop();
-    });
-    el.b.addEventListener('click', function () {
-      var t = audio.currentTime;
-      if (loopA == null) loopA = 0;
-      if (t <= loopA + 0.3) { toast('Điểm B phải nằm sau điểm A.', true); return; }
-      loopB = t;
-      renderLoop();
-      audio.currentTime = loopA;
-      toast('Đang lặp đoạn ' + fmtTime(loopA) + ' → ' + fmtTime(loopB));
-    });
-    el.clear.addEventListener('click', clearLoop);
-
-    /* ----- Canvas ----- */
-    function sizeCanvas(c) {
-      var dpr = window.devicePixelRatio || 1;
-      var rect = c.getBoundingClientRect();
-      if (!rect.width) return;
-      var w = Math.round(rect.width * dpr), h = Math.round(rect.height * dpr);
-      if (c.width !== w || c.height !== h) { c.width = w; c.height = h; }
-    }
-    function resizeAll() { sizeCanvas(el.canvas); sizeCanvas(el.wave); }
-    window.addEventListener('resize', resizeAll);
-
-    function graphRange() {
-      var r = getRange();
-      var lo = r.low - 3, hi = r.high + 3;
-      if (hi - lo < 14) { var mid = (hi + lo) / 2; lo = mid - 7; hi = mid + 7; }
-      return { lo: Math.floor(lo), hi: Math.ceil(hi) };
-    }
-
-    function drawPitch() {
-      var c = el.canvas, g = c.getContext('2d');
-      var W = c.width, H = c.height;
-      if (!W || !H) return;
-      var dpr = window.devicePixelRatio || 1;
-      var range = graphRange();
-      var rows = range.hi - range.lo;
-      var leftPad = 34 * dpr;
-      function yOf(m) { return H - ((m - range.lo) / rows) * H; }
-
-      g.clearRect(0, 0, W, H);
-      // Lưới nốt
-      g.font = (10 * dpr) + 'px system-ui, sans-serif';
-      g.textBaseline = 'middle';
-      for (var m = range.lo; m <= range.hi; m++) {
-        var y = yOf(m);
-        var pc = ((m % 12) + 12) % 12;
-        if ([1, 3, 6, 8, 10].indexOf(pc) >= 0) {
-          g.fillStyle = 'rgba(255,255,255,0.025)';
-          g.fillRect(leftPad, y - H / rows / 2, W - leftPad, H / rows);
-        }
-        g.strokeStyle = pc === 0 ? 'rgba(124,140,255,0.45)' : 'rgba(255,255,255,0.06)';
-        g.lineWidth = pc === 0 ? 1.5 * dpr : 1;
-        g.beginPath(); g.moveTo(leftPad, y); g.lineTo(W, y); g.stroke();
-        if (pc === 0 || pc === 4 || pc === 7) {
-          g.fillStyle = pc === 0 ? '#aab4ff' : '#6b7299';
-          g.fillText(PP.midiToLabel(m), 4 * dpr, y);
-        }
-      }
-
-      // Đường cao độ
-      var now = performance.now();
-      var plotW = W - leftPad - 10 * dpr;
-      function xOf(t) { return leftPad + plotW - ((now - t) / HISTORY_MS) * plotW; }
-      g.lineWidth = 3.5 * dpr;
-      g.lineCap = 'round';
-      for (var i = 1; i < history.length; i++) {
-        var p0 = history[i - 1], p1 = history[i];
-        if (p0.m == null || p1.m == null || p1.t - p0.t > 150) continue;
-        g.strokeStyle = COLORS[centsClass(p1.c)];
-        g.beginPath();
-        g.moveTo(xOf(p0.t), yOf(p0.m));
-        g.lineTo(xOf(p1.t), yOf(p1.m));
-        g.stroke();
-      }
-      // Điểm hiện tại
-      var last = history[history.length - 1];
-      if (last && last.m != null && now - last.t < 200) {
-        g.fillStyle = '#fff';
-        g.beginPath();
-        g.arc(xOf(last.t), yOf(last.m), 5 * dpr, 0, Math.PI * 2);
-        g.fill();
-      }
-      if (!Engine.micOn) {
-        g.fillStyle = '#9aa1c7';
-        g.font = (14 * dpr) + 'px system-ui, sans-serif';
-        g.textAlign = 'center';
-        g.fillText('Bật micro để vẽ đường cao độ', W / 2, H / 2);
-        g.textAlign = 'left';
-      }
-    }
-
-    function drawWave() {
-      var c = el.wave, g = c.getContext('2d');
-      var W = c.width, H = c.height;
-      if (!W || !H) return;
-      g.clearRect(0, 0, W, H);
-      g.strokeStyle = 'rgba(255,255,255,0.08)';
-      g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
-      if (!Engine.micOn || !Engine.buf) return;
-      var buf = Engine.buf;
-      var step = buf.length / W;
-      g.strokeStyle = '#a78bfa';
-      g.lineWidth = 1.5 * (window.devicePixelRatio || 1);
-      g.beginPath();
-      for (var x = 0; x < W; x++) {
-        var v = buf[Math.floor(x * step)] || 0;
-        var y = H / 2 - v * H * 1.6;
-        if (x === 0) g.moveTo(x, y); else g.lineTo(x, y);
-      }
-      g.stroke();
-    }
-
-    Engine.subscribe(function (frame) {
-      if (currentView !== 'studio') return;
-      var info = frame.info;
-      history.push({ t: frame.time, m: info ? info.midiFloat : null, c: info ? info.cents : 0 });
-      var cutoff = frame.time - HISTORY_MS - 200;
-      while (history.length && history[0].t < cutoff) history.shift();
-      el.graphNote.textContent = info ? info.label + ' ' + (info.cents > 0 ? '+' : '') + info.cents + '¢' : '--';
-      el.graphNote.style.color = info ? COLORS[centsClass(info.cents)] : '';
-    });
-
-    function loop() {
-      if (currentView !== 'studio') return;
-      // Thời gian & thanh trượt
-      if (beatLoaded && audio.duration) {
-        if (!seeking) {
-          el.seek.value = Math.round(audio.currentTime / audio.duration * 1000);
-          el.cur.textContent = fmtTime(audio.currentTime);
-        }
-        // A-B loop
-        if (loopA != null && loopB != null && !audio.paused && audio.currentTime >= loopB) {
-          audio.currentTime = loopA;
-        }
-      }
-      if (recorder && recorder.state === 'recording') {
-        var s = (performance.now() - recStart) / 1000;
-        var mm = Math.floor(s / 60), ss = Math.floor(s % 60);
-        el.recTimer.textContent = (mm < 10 ? '0' : '') + mm + ':' + (ss < 10 ? '0' : '') + ss;
-      }
-      drawPitch();
-      drawWave();
-      raf = requestAnimationFrame(loop);
-    }
-
-    viewHooks.studio = {
-      show: function () {
-        resizeAll();
-        cancelAnimationFrame(raf);
-        raf = requestAnimationFrame(loop);
-      },
-      hide: function () {
-        cancelAnimationFrame(raf);
-      }
-    };
-
-    // Vòng lặp nền cho A-B loop khi đang ở tab khác
-    setInterval(function () {
-      if (currentView === 'studio') return;
-      if (loopA != null && loopB != null && !audio.paused && audio.currentTime >= loopB) audio.currentTime = loopA;
-    }, 50);
-
-    /* ----- Ghi âm ----- */
-    function pickMime() {
-      if (!window.MediaRecorder) return null;
-      var types = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/ogg'];
-      for (var i = 0; i < types.length; i++) {
-        if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(types[i])) return types[i];
-      }
-      return '';
-    }
-    function extFor(mime) {
-      if (/mp4/.test(mime)) return 'm4a';
-      if (/ogg/.test(mime)) return 'ogg';
-      return 'webm';
-    }
-
-    function startRecording() {
-      requireMic().then(function (ok) {
-        if (!ok) return;
-        recMime = pickMime();
-        if (recMime === null) { toast('Thiết bị không hỗ trợ ghi âm (MediaRecorder).', true); return; }
-        try { ensureGraph(); } catch (e) { return; }
-        Engine.micSource.connect(vocalRecGain);
-        var opts = { audioBitsPerSecond: 128000 };
-        if (recMime) opts.mimeType = recMime;
-        try {
-          recorder = new MediaRecorder(recDest.stream, opts);
-        } catch (e) {
-          try { recorder = new MediaRecorder(recDest.stream); } catch (e2) {
-            toast('Không khởi tạo được bộ ghi âm: ' + e2.message, true);
-            try { Engine.micSource.disconnect(vocalRecGain); } catch (e3) { /* bỏ qua */ }
-            return;
-          }
-        }
-        recChunks = [];
-        recorder.ondataavailable = function (e) { if (e.data && e.data.size) recChunks.push(e.data); };
-        recorder.onstop = onRecordingStop;
-        recorder.start(250);
-        recStart = performance.now();
-        el.rec.textContent = '⏹ Dừng ghi';
-        el.rec.classList.add('recording');
-        el.recTimer.classList.remove('hidden');
-        el.recTimer.textContent = '00:00';
-        if (beatLoaded && audio.paused) audio.play().catch(function () {});
-      });
-    }
-
-    function stopRecording() {
-      if (recorder && recorder.state !== 'inactive') recorder.stop();
-      if (beatLoaded && !audio.paused) audio.pause();
-    }
-
-    function onRecordingStop() {
-      var vocalSrc = Engine.micSource;
-      if (vocalSrc) { try { vocalSrc.disconnect(vocalRecGain); } catch (e) { /* bỏ qua */ } }
-      el.rec.textContent = '⏺ Ghi âm';
-      el.rec.classList.remove('recording');
-      el.recTimer.classList.add('hidden');
-      var durSec = (performance.now() - recStart) / 1000;
-      var type = (recorder && recorder.mimeType) || recMime || 'audio/webm';
-      recorder = null;
-      if (!recChunks.length) { toast('Bản ghi trống.', true); return; }
-      var blob = new Blob(recChunks, { type: type });
-      recChunks = [];
-      addRecording(blob, durSec, type);
-    }
-
-    function addRecording(blob, durSec, type) {
-      recCount++;
-      var d = new Date();
-      var stamp = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + '_' + pad(d.getHours()) + pad(d.getMinutes()) + pad(d.getSeconds());
-      var base = (beatFileName ? beatFileName.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 40) + ' ' : '') + 'VocalLab ' + stamp;
-      var filename = base.replace(/\s+/g, '_') + '.' + extFor(type);
-      var url = URL.createObjectURL(blob);
-
-      var placeholder = el.recList.querySelector('.hint');
-      if (placeholder) placeholder.remove();
-
-      var item = document.createElement('div');
-      item.className = 'rec-item';
-      var title = document.createElement('div');
-      title.className = 'rec-title';
-      title.textContent = 'Bản thu #' + recCount + ' · ' + fmtTime(durSec) + ' · ' + d.toLocaleTimeString('vi-VN');
-      var player = document.createElement('audio');
-      player.controls = true;
-      player.preload = 'metadata';
-      player.src = url;
-      var row = document.createElement('div');
-      row.className = 'btn-row';
-      var save = document.createElement('button');
-      save.className = 'btn btn-primary';
-      save.type = 'button';
-      save.textContent = '⬇ Lưu về máy';
-      save.addEventListener('click', function () { saveBlob(blob, filename); });
-      var share = document.createElement('button');
-      share.className = 'btn';
-      share.type = 'button';
-      share.textContent = '↗ Chia sẻ';
-      share.addEventListener('click', function () { shareBlob(blob, filename); });
-      var del = document.createElement('button');
-      del.className = 'btn btn-ghost';
-      del.type = 'button';
-      del.textContent = '🗑';
-      del.setAttribute('aria-label', 'Xoá bản thu');
-      del.addEventListener('click', function () {
-        player.pause();
-        URL.revokeObjectURL(url);
-        item.remove();
-        if (!el.recList.children.length) el.recList.innerHTML = '<p class="hint">Chưa có bản ghi nào.</p>';
-      });
-      row.appendChild(save);
-      if (isNative() || (navigator.canShare && window.File)) row.appendChild(share);
-      row.appendChild(del);
-      item.appendChild(title);
-      item.appendChild(player);
-      item.appendChild(row);
-      el.recList.insertBefore(item, el.recList.firstChild);
-      toast('Đã ghi xong! Nghe lại bên dưới.');
-    }
-
-    function pad(n) { return (n < 10 ? '0' : '') + n; }
-
-    el.rec.addEventListener('click', function () {
-      if (recorder && recorder.state === 'recording') stopRecording();
-      else startRecording();
-    });
-    document.addEventListener('mic-change', function (e) {
-      if (!e.detail.on && recorder && recorder.state === 'recording') stopRecording();
-      if (!e.detail.on) history = [];
-    });
   })();
 
   /* =====================================================================
@@ -1681,6 +1263,33 @@
     toast('Thiết bị không hỗ trợ chia sẻ — đang tải file xuống.');
     return saveBlob(blob, filename);
   }
+
+  /* =====================================================================
+   * API dùng chung cho studio.js và extras.js
+   * ===================================================================== */
+  window.VL = {
+    PP: PP,
+    Engine: Engine,
+    Synth: Synth,
+    Store: Store,
+    toast: toast,
+    COLORS: COLORS,
+    centsClass: centsClass,
+    fmtTime: fmtTime,
+    clamp: clamp,
+    stdDev: stdDev,
+    isNative: isNative,
+    getRange: getRange,
+    requireMic: requireMic,
+    saveBlob: saveBlob,
+    shareBlob: shareBlob,
+    logActivity: logActivity,
+    viewHooks: viewHooks,
+    drillHooks: drillHooks,
+    showView: showView,
+    currentView: function () { return currentView; },
+    currentDrill: function () { return currentDrill; }
+  };
 
   /* =====================================================================
    * Khởi động

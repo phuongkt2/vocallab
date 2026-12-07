@@ -257,3 +257,79 @@ input[type="range"] { width: 100%; height: 36px; accent-color: var(--accent); ba
   .note-main { font-size: 96px; }
   .range-steps { grid-template-columns: 1fr 1fr; }
 }
+
+/* ================= v2: tính năng mới ================= */
+.tabbar { grid-template-columns: repeat(5, 1fr); }
+.tab { font-size: 10.5px; }
+.tab svg { width: 24px; height: 24px; }
+.segmented { grid-template-columns: repeat(5, 1fr); }
+.seg { font-size: 13px; padding: 0 2px; }
+.btn-small { min-height: 42px; font-size: 14px; padding: 8px 12px; }
+
+/* Rung giọng */
+.vibrato { margin-top: 12px; font-size: 14px; color: var(--muted); min-height: 20px; }
+.vibrato.good { color: var(--green); }
+.vibrato.warn { color: var(--yellow); }
+.vibrato.flat { color: var(--muted); }
+
+/* Luyện quãng */
+.int-status { min-height: 48px; margin: 10px 0; font-size: 15px; text-align: center; }
+.int-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.int-btn { min-height: 48px; padding: 6px; font-size: 14px; }
+.int-btn.right { border-color: var(--green); background: rgba(52,211,153,.2); opacity: 1; }
+.int-btn.wrong { border-color: var(--red); background: rgba(248,113,113,.2); opacity: 1; }
+.int-score { text-align: center; color: var(--muted); font-size: 14px; }
+
+/* Máy đếm nhịp */
+.metro-card { text-align: center; }
+.metro-dots { display: flex; justify-content: center; gap: 14px; margin: 8px 0 14px; }
+.metro-dot { width: 22px; height: 22px; border-radius: 50%; background: var(--bg-2); border: 2px solid var(--line); transition: background .05s; }
+.metro-dot.first { border-color: var(--accent); }
+.metro-dot.on { background: var(--green); border-color: var(--green); }
+.metro-dot.first.on { background: var(--accent); border-color: var(--accent); }
+.metro-bpm { font-size: 64px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.metro-bpm small { font-size: 16px; color: var(--muted); margin-left: 6px; font-weight: 600; }
+
+/* Đổi tông */
+.key-row { display: flex; align-items: center; gap: 10px; }
+.key-row .btn { min-height: 46px; min-width: 64px; padding: 6px 10px; }
+.key-row input { flex: 1; }
+
+/* Lời bài hát */
+.lyrics-box { text-align: center; padding: 8px 4px 4px; min-height: 96px; }
+.lyrics-box .lyr { transition: all .2s; min-height: 22px; }
+.lyrics-box .prev, .lyrics-box .next { color: var(--muted); font-size: 14px; opacity: .7; }
+.lyrics-box .cur { font-size: 21px; font-weight: 700; color: var(--text); margin: 6px 0; }
+.lyrics-box.empty .cur { font-size: 14px; font-weight: 500; color: var(--muted); }
+.lyrics-edit { margin-top: 8px; }
+.lyrics-edit summary { cursor: pointer; padding: 10px 0; color: var(--accent); font-weight: 600; }
+.lyrics-edit textarea {
+  width: 100%; background: var(--bg-2); color: var(--text); border: 1px solid var(--line); border-radius: 12px;
+  padding: 10px; font: 14px/1.5 ui-monospace, monospace; resize: vertical; user-select: text; -webkit-user-select: text;
+}
+
+/* Bản thu */
+.rec-name { width: 100%; background: transparent; border: 0; border-bottom: 1px dashed var(--line); color: var(--text); font-weight: 600; font-size: 14px; padding: 4px 0; user-select: text; -webkit-user-select: text; }
+.rec-meta { color: var(--muted); font-size: 12.5px; margin: 4px 0 8px; }
+select { color: var(--text); }
+
+/* Tiến bộ */
+#view-progress .stat-value { font-size: 18px; }
+.calendar { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.cal-head { text-align: center; font-size: 11px; color: var(--muted); }
+.cal-cell { aspect-ratio: 1; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; color: rgba(255,255,255,.55); background: var(--bg-2); }
+.cal-cell.blank { background: transparent; }
+.cal-cell.l1 { background: rgba(124,140,255,.3); }
+.cal-cell.l2 { background: rgba(124,140,255,.6); color: #fff; }
+.cal-cell.l3 { background: var(--accent); color: #0d1022; font-weight: 700; }
+.cal-cell.today { outline: 2px solid var(--green); }
+.cal-legend { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); margin-top: 10px; }
+.cal-legend .cal-cell { width: 14px; height: 14px; aspect-ratio: auto; margin-left: 6px; }
+.chart-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; margin-bottom: 12px; }
+.chart-head { display: flex; justify-content: space-between; gap: 8px; font-size: 13.5px; margin-bottom: 8px; }
+.chart-head span { color: var(--muted); text-align: right; }
+.chart-canvas { width: 100%; height: 110px; display: block; }
+.range-row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 13.5px; }
+.range-row:last-child { border-bottom: 0; }
+.range-row b { text-align: center; }
+.range-row > span:last-child { text-align: right; color: var(--muted); }

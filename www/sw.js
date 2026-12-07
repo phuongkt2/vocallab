@@ -1,11 +1,15 @@
 /* sw.js — Service Worker giúp VocalLab chạy offline khi dùng dạng PWA */
-const CACHE = 'vocallab-v1';
+const CACHE = 'vocallab-v2';
 const ASSETS = [
   './',
   './index.html',
   './style.css',
   './app.js',
   './pitch-processor.js',
+  './db.js',
+  './studio.js',
+  './extras.js',
+  './audio-worklets.js',
   './manifest.json',
   './icons/icon.svg',
   './icons/icon-192.png',

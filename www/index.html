@@ -57,6 +57,7 @@
           <div class="stat"><div class="stat-value" id="tunerTarget">--</div><div class="stat-label">Hz chuẩn</div></div>
         </div>
         <div class="status-badge" id="tunerStatus">Chưa có tín hiệu</div>
+        <div class="vibrato" id="vibratoInfo">Rung giọng: ngân dài một nốt để đo</div>
       </div>
       <p class="hint">Xanh: lệch &lt; 15 cents (chuẩn) · Vàng: 15–30 cents (hơi lệch) · Đỏ: &gt; 30 cents (phô). Phạm vi nhận diện C2 – C6.</p>
     </section>
@@ -102,7 +103,9 @@
       <div class="segmented" role="tablist">
         <button class="seg active" data-drill="breath" type="button">Cột hơi</button>
         <button class="seg" data-drill="match" type="button">Bắt tông</button>
+        <button class="seg" data-drill="interval" type="button">Quãng</button>
         <button class="seg" data-drill="scale" type="button">Chạy gam</button>
+        <button class="seg" data-drill="metro" type="button">Nhịp</button>
       </div>
 
       <!-- Breath -->
@@ -149,10 +152,45 @@
         <p class="hint" id="matchRangeHint">Nốt được chọn ngẫu nhiên trong quãng giọng của bạn (đo ở tab Quãng giọng).</p>
       </div>
 
+      <!-- Interval -->
+      <div class="drill" id="drill-interval">
+        <div class="card">
+          <div class="field-row">
+            <label for="intLevel">Mức độ</label>
+            <select id="intLevel">
+              <option value="easy">Dễ (3 trưởng, 4, 5, 8)</option>
+              <option value="mid">Vừa (7 quãng)</option>
+              <option value="hard">Khó (đủ 12 quãng)</option>
+            </select>
+          </div>
+          <div class="field-row">
+            <label for="intDir">Kiểu nghe</label>
+            <select id="intDir">
+              <option value="up">Đi lên</option>
+              <option value="down">Đi xuống</option>
+              <option value="harm">Cùng lúc</option>
+              <option value="mix">Trộn ngẫu nhiên</option>
+            </select>
+          </div>
+          <div class="int-status" id="intStatus">Bấm "Câu mới" để bắt đầu.</div>
+          <div class="int-grid" id="intGrid"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnIntNew" type="button">Câu mới</button>
+            <button class="btn" id="btnIntReplay" type="button" disabled>Nghe lại</button>
+          </div>
+          <div class="int-score" id="intScore"></div>
+        </div>
+        <p class="hint">Nhận ra quãng giúp bạn bắt nốt chính xác khi hát nhảy quãng. Bắt đầu ở mức Dễ, đúng liên tục 10 câu thì lên mức tiếp theo.</p>
+      </div>
+
       <!-- Scale -->
       <div class="drill" id="drill-scale">
         <div class="card">
           <div class="scale-notes" id="scaleNotes"></div>
+          <div class="field-row">
+            <label for="scalePattern">Mẫu</label>
+            <select id="scalePattern"></select>
+          </div>
           <div class="field-row">
             <label for="scaleRoot">Nốt gốc</label>
             <select id="scaleRoot"></select>
@@ -165,7 +203,33 @@
           <button class="btn btn-primary btn-block" id="btnScale" type="button">Bắt đầu chạy gam</button>
           <div class="result-box hidden" id="scaleResult"></div>
         </div>
-        <p class="hint">Đô – Rê – Mi – Pha – Son – Pha – Mi – Rê – Đô. Nên đeo tai nghe để micro không bắt tiếng đàn.</p>
+        <p class="hint">Chọn mẫu luyện thanh rồi hát theo đàn. Nên đeo tai nghe để micro không bắt tiếng đàn.</p>
+      </div>
+
+      <!-- Metronome -->
+      <div class="drill" id="drill-metro">
+        <div class="card metro-card">
+          <div class="metro-dots" id="metroDots"></div>
+          <div class="metro-bpm"><span id="metroBpmValue">80</span><small>BPM</small></div>
+          <div class="btn-row">
+            <button class="btn" id="btnMetroMinus" type="button" aria-label="Giảm 1 BPM">−</button>
+            <button class="btn" id="btnTap" type="button">Gõ nhịp (Tap)</button>
+            <button class="btn" id="btnMetroPlus" type="button" aria-label="Tăng 1 BPM">+</button>
+          </div>
+          <input type="range" id="metroBpm" min="30" max="240" step="1" value="80">
+          <div class="field-row">
+            <label for="metroBeats">Số phách / ô nhịp</label>
+            <select id="metroBeats">
+              <option value="2">2/4</option>
+              <option value="3">3/4</option>
+              <option value="4" selected>4/4</option>
+              <option value="6">6/8</option>
+            </select>
+          </div>
+          <label class="check-row"><input type="checkbox" id="metroAccent" checked> Nhấn phách đầu</label>
+          <button class="btn btn-primary btn-block" id="btnMetro" type="button">▶ Bắt đầu</button>
+        </div>
+        <p class="hint">Gõ "Tap" theo bài hát vài lần để lấy đúng tốc độ, rồi tập hát vào phách.</p>
       </div>
     </section>
 
@@ -203,10 +267,42 @@
         </div>
         <input type="range" id="speedSlider" min="0.75" max="1.25" step="0.05" value="1">
 
+        <div class="field-row">
+          <label for="keyShift">Tông: <strong id="keyShiftValue">Tông gốc</strong></label>
+        </div>
+        <div class="key-row">
+          <button class="btn" id="btnKeyDown" type="button" aria-label="Hạ nửa cung">♭ −</button>
+          <input type="range" id="keyShift" min="-6" max="6" step="1" value="0">
+          <button class="btn" id="btnKeyUp" type="button" aria-label="Nâng nửa cung">♯ +</button>
+        </div>
+        <button class="btn btn-ghost btn-small" id="btnKeyReset" type="button">Về tông gốc</button>
+        <label class="check-row"><input type="checkbox" id="vocalRemove"> Khử giọng ca sĩ (biến bài gốc thành beat)</label>
+
         <div class="mix-grid">
           <label>Âm lượng beat <input type="range" id="beatVol" min="0" max="1.5" step="0.05" value="0.9"></label>
           <label>Âm lượng giọng (khi thu) <input type="range" id="vocalVol" min="0" max="2" step="0.05" value="1.2"></label>
         </div>
+      </div>
+
+      <div class="card">
+        <div class="lyrics-box empty" id="lyricsBox">
+          <div class="lyr prev" id="lyricsPrev"></div>
+          <div class="lyr cur" id="lyricsCur">Chưa có lời</div>
+          <div class="lyr next" id="lyricsNext"></div>
+        </div>
+        <div class="hint" id="lyricsHint"></div>
+        <details class="lyrics-edit">
+          <summary>✍️ Soạn lời bài hát</summary>
+          <textarea id="lyricsText" rows="7" placeholder="Dán lời bài hát (mỗi câu một dòng) hoặc nội dung file .lrc&#10;[00:12.50]Câu hát đầu tiên"></textarea>
+          <div class="btn-row">
+            <label class="btn file-btn"><input type="file" id="lyricsFile" accept=".lrc,.txt,text/plain"><span>Nạp .lrc</span></label>
+            <button class="btn" id="btnLyricsStamp" type="button">⏱ Chấm dòng</button>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnLyricsSave" type="button">Lưu lời</button>
+            <button class="btn btn-ghost" id="btnLyricsClear" type="button">Xoá</button>
+          </div>
+        </details>
       </div>
 
       <div class="card">
@@ -219,11 +315,52 @@
       </div>
 
       <div class="card">
+        <div class="field-row">
+          <label for="fxPreset">Hiệu ứng giọng</label>
+          <select id="fxPreset">
+            <option value="off">Tắt (giọng mộc)</option>
+            <option value="light">Nhẹ</option>
+            <option value="studio">Phòng thu</option>
+            <option value="hall">Hội trường</option>
+          </select>
+        </div>
+        <label class="check-row"><input type="checkbox" id="monitorToggle"> Nghe giọng mình qua tai nghe khi hát</label>
+        <div class="field-row">
+          <label for="latencySlider">Bù độ trễ: <strong id="latencyValue">0 ms</strong></label>
+        </div>
+        <input type="range" id="latencySlider" min="0" max="500" step="10" value="120">
+        <button class="btn btn-ghost btn-block btn-small" id="btnCalibrate" type="button">🎯 Tự đo độ trễ</button>
+        <p class="hint">Tự đo: tháo tai nghe, để loa vừa đủ to, giữ yên lặng vài giây.</p>
         <button class="btn btn-block btn-record" id="btnRecord" type="button">⏺ Ghi âm</button>
         <div class="rec-timer hidden" id="recTimer">00:00</div>
         <div class="rec-list" id="recList"><p class="hint">Chưa có bản ghi nào.</p></div>
       </div>
-      <p class="hint">Đeo tai nghe khi thu để giọng không lẫn tiếng beat và tránh hú. Bản ghi trộn giọng hát với beat.</p>
+      <p class="hint">Đeo tai nghe khi thu để giọng không lẫn tiếng beat và tránh hú. Bản thu trộn giọng hát với beat và được lưu trong máy, không mất khi đóng app.</p>
+    </section>
+    <!-- ============ TIẾN BỘ ============ -->
+    <section class="view" id="view-progress" data-view="progress">
+      <h1 class="view-title">Tiến bộ của bạn</h1>
+      <div class="stats-row">
+        <div class="stat"><div class="stat-value" id="progStreak">0 ngày</div><div class="stat-label">Chuỗi luyện tập</div></div>
+        <div class="stat"><div class="stat-value" id="progWeek">0 phút</div><div class="stat-label">7 ngày qua</div></div>
+        <div class="stat"><div class="stat-value" id="progToday">0 bài</div><div class="stat-label">Hôm nay</div></div>
+      </div>
+      <div class="card">
+        <h2 class="card-title">Lịch luyện tập 5 tuần</h2>
+        <div class="calendar" id="progCalendar"></div>
+        <div class="cal-legend"><span class="cal-cell l0"></span>Chưa luyện<span class="cal-cell l1"></span>&lt;5 phút<span class="cal-cell l2"></span>5–15<span class="cal-cell l3"></span>&gt;15 phút</div>
+      </div>
+      <div id="progCharts"></div>
+      <div class="card">
+        <h2 class="card-title">Lịch sử quãng giọng</h2>
+        <div id="progRange"></div>
+        <p class="hint" id="progRangeHint"></p>
+      </div>
+      <div class="btn-row">
+        <button class="btn" id="btnExport" type="button">⬇ Xuất dữ liệu</button>
+        <button class="btn btn-ghost" id="btnResetProgress" type="button">Xoá dữ liệu tiến bộ</button>
+      </div>
+      <p class="hint">Thời gian luyện được tính khi micro đang bật. Mọi dữ liệu chỉ nằm trên máy của bạn.</p>
     </section>
   </main>
 
@@ -244,9 +381,16 @@
       <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" fill="currentColor"/></svg>
       <span>Phòng thu</span>
     </button>
+    <button class="tab" data-target="progress" type="button">
+      <svg viewBox="0 0 24 24"><path d="M3 17l6-6 4 4 7-7v5h2V3h-10v2h5l-6 6-4-4-8 8z" fill="currentColor"/></svg>
+      <span>Tiến bộ</span>
+    </button>
   </nav>
 
   <script src="pitch-processor.js"></script>
   <script src="app.js"></script>
+  <script src="db.js"></script>
+  <script src="studio.js"></script>
+  <script src="extras.js"></script>
 </body>
 </html>
