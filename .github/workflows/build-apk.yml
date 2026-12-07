@@ -21,13 +21,15 @@ jobs:
           node-version: 20
 
       - name: Cài JDK 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: 17
 
-      - name: Cài Android SDK
-        uses: android-actions/setup-android@v3
+      - name: Kiểm tra Android SDK có sẵn trên máy build
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          ls "$ANDROID_HOME/platforms" || true
 
       - name: Cài thư viện npm (Capacitor)
         run: npm install --no-audit --no-fund
