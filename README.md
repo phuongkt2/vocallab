@@ -9,8 +9,12 @@ vocallab/
 ├── www/                        # Mã nguồn web (webDir của Capacitor)
 │   ├── index.html              # Giao diện 4 tab
 │   ├── style.css               # Dark mode, mobile-first
-│   ├── app.js                  # Module A–D, Synth piano, ghi âm
+│   ├── app.js                  # Lõi âm thanh, Synth piano, Module A–C
 │   ├── pitch-processor.js      # Thuật toán YIN + tiện ích nốt nhạc
+│   ├── studio.js               # Phòng thu (đổi tông, khử giọng, lời, hiệu ứng, ghi âm)
+│   ├── extras.js               # Rung giọng, luyện quãng, đếm nhịp, tab Tiến bộ
+│   ├── db.js                   # Lưu bản thu bằng IndexedDB
+│   ├── audio-worklets.js       # AudioWorklet: đổi tông, đo độ trễ
 │   ├── manifest.json           # PWA manifest
 │   ├── sw.js                   # Service Worker (offline khi chạy dạng PWA)
 │   └── icons/                  # Icon 192/512/SVG
@@ -28,7 +32,10 @@ vocallab/
 | A. Chỉnh tông | Hz, tên nốt (C2–C6), cents ±50, đồng hồ kim + thanh trượt đổi màu Xanh (<15¢) / Vàng (15–30¢) / Đỏ (>30¢), báo hát non/già |
 | B. Quãng giọng | Đo nốt trầm & cao (ngân 3 giây), tính số quãng tám, phân loại Bass/Baritone/Tenor/Alto/Soprano, lưu `localStorage` |
 | C. Luyện thanh | Cột hơi 4-4-20s kèm đo dB & chấm độ đều · Bắt tông ngẫu nhiên trong quãng giọng + chấm điểm · Chạy gam Đô-Rê-Mi-Pha-Son-Pha-Mi-Rê-Đô, 60–140 BPM, tự nâng nửa cung |
-| D. Phòng thu | Nạp beat từ máy, đường cao độ thời gian thực, tốc độ 0.75–1.25x (giữ nguyên tông), lặp A-B, ghi âm trộn giọng + beat, nghe lại, lưu/chia sẻ |
+| D. Phòng thu | Nạp beat, **đổi tông ±6 nửa cung**, **khử giọng ca sĩ**, tốc độ 0.75–1.25x, lặp A-B, **lời bài hát chạy theo nhạc (.lrc)**, đường cao độ, ghi âm có **hiệu ứng** (reverb/EQ/nén), **bù độ trễ tự động**, bản thu **lưu lâu dài** trong máy |
+| E. Tiến bộ | Chuỗi ngày luyện, lịch 5 tuần, thời gian luyện, biểu đồ điểm bắt tông / cột hơi / chạy gam, lịch sử quãng giọng, xuất dữ liệu JSON |
+
+Bổ sung ở bản 2: đo **rung giọng (vibrato)** trong tab Chỉnh tông; bài **Luyện quãng** (nghe nhận biết 12 quãng); **6 mẫu luyện thanh** (5 nốt, hợp âm rải, gam trưởng, gam thứ, nhảy quãng ba, lip trill); **máy đếm nhịp** có Tap tempo.
 
 ## Build APK bằng GitHub Actions (không cần cài gì trên máy)
 
