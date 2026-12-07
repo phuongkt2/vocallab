@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="theme-color" content="#0f1220">
+  <meta name="description" content="VocalLab – Luyện hát, đo quãng giọng, chỉnh tông thời gian thực, hoạt động offline.">
+  <title>VocalLab – Tông Chuẩn</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <svg viewBox="0 0 24 24" class="brand-icon" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-2.08A7 7 0 0 0 19 12h-2Z" fill="currentColor"/></svg>
+      <span>VocalLab</span>
+    </div>
+    <button id="micToggle" class="mic-pill" type="button" aria-pressed="false">
+      <span class="dot"></span><span class="mic-label">Bật micro</span>
+    </button>
+  </header>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <main id="views">
+    <!-- ============ MODULE A: TUNER ============ -->
+    <section class="view active" id="view-tuner" data-view="tuner">
+      <h1 class="view-title">Chỉnh tông thời gian thực</h1>
+      <div class="card tuner-card">
+        <div class="note-display">
+          <div class="note-main" id="tunerNote">--</div>
+          <div class="note-sub"><span id="tunerSolfege">Hãy hát một nốt</span></div>
+        </div>
+        <svg class="gauge" viewBox="0 0 300 180" aria-hidden="true">
+          <path class="gauge-zone red"    d="M 46.08 120 A 120 120 0 0 1 79.47 82.92" />
+          <path class="gauge-zone yellow" d="M 79.47 82.92 A 120 120 0 0 1 112.92 65.87" />
+          <path class="gauge-zone green"  d="M 112.92 65.87 A 120 120 0 0 1 187.08 65.87" />
+          <path class="gauge-zone yellow" d="M 187.08 65.87 A 120 120 0 0 1 220.53 82.92" />
+          <path class="gauge-zone red"    d="M 220.53 82.92 A 120 120 0 0 1 253.92 120" />
+          <text x="34" y="140" class="gauge-label">-50</text>
+          <text x="150" y="46" class="gauge-label" text-anchor="middle">0</text>
+          <text x="266" y="140" class="gauge-label" text-anchor="end">+50</text>
+          <g id="gaugeNeedle" class="needle" style="transform: rotate(0deg)">
+            <line x1="150" y1="180" x2="150" y2="70" />
+            <circle cx="150" cy="180" r="9" />
+          </g>
+        </svg>
+        <div class="cents-bar">
+          <div class="cents-track"><div class="cents-center"></div><div class="cents-marker" id="centsMarker"></div></div>
+          <div class="cents-scale"><span>Non (thấp)</span><span>Già (cao)</span></div>
+        </div>
+        <div class="stats-row">
+          <div class="stat"><div class="stat-value" id="tunerHz">0.0</div><div class="stat-label">Hz</div></div>
+          <div class="stat"><div class="stat-value" id="tunerCents">0</div><div class="stat-label">cents</div></div>
+          <div class="stat"><div class="stat-value" id="tunerTarget">--</div><div class="stat-label">Hz chuẩn</div></div>
+        </div>
+        <div class="status-badge" id="tunerStatus">Chưa có tín hiệu</div>
+      </div>
+      <p class="hint">Xanh: lệch &lt; 15 cents (chuẩn) · Vàng: 15–30 cents (hơi lệch) · Đỏ: &gt; 30 cents (phô). Phạm vi nhận diện C2 – C6.</p>
+    </section>
+
+    <!-- ============ MODULE B: RANGE ============ -->
+    <section class="view" id="view-range" data-view="range">
+      <h1 class="view-title">Đo quãng giọng</h1>
+      <div class="card">
+        <div class="range-steps">
+          <button class="btn btn-big btn-low" id="btnMeasureLow" type="button">
+            <span class="btn-title">Đo nốt trầm nhất</span>
+            <span class="btn-result" id="lowResult">Chưa đo</span>
+          </button>
+          <button class="btn btn-big btn-high" id="btnMeasureHigh" type="button">
+            <span class="btn-title">Đo nốt cao nhất</span>
+            <span class="btn-result" id="highResult">Chưa đo</span>
+          </button>
+        </div>
+        <div class="measure-live hidden" id="measureLive">
+          <div class="measure-note" id="measureNote">--</div>
+          <div class="progress"><div class="progress-fill" id="measureProgress"></div></div>
+          <div class="measure-text" id="measureText">Ngân giọng đều...</div>
+        </div>
+      </div>
+
+      <div class="card" id="rangeResultCard">
+        <h2 class="card-title">Kết quả</h2>
+        <div class="piano-range" id="pianoRange"></div>
+        <div class="stats-row">
+          <div class="stat"><div class="stat-value" id="rangeSpan">--</div><div class="stat-label">Quãng giọng</div></div>
+          <div class="stat"><div class="stat-value" id="rangeOctaves">--</div><div class="stat-label">Quãng tám</div></div>
+          <div class="stat"><div class="stat-value" id="rangeType">--</div><div class="stat-label">Chất giọng</div></div>
+        </div>
+        <p class="hint" id="rangeTypeDesc">Đo cả nốt trầm và nốt cao để xem phân loại giọng.</p>
+        <button class="btn btn-ghost" id="btnResetRange" type="button">Xoá kết quả đo</button>
+      </div>
+      <p class="hint">Mẹo: hát nguyên âm "a" hoặc "u" thật thoải mái, không cố ép giọng. Kết quả phân loại chỉ mang tính tham khảo.</p>
+    </section>
+
+    <!-- ============ MODULE C: DRILLS ============ -->
+    <section class="view" id="view-drills" data-view="drills">
+      <h1 class="view-title">Phòng luyện thanh</h1>
+      <div class="segmented" role="tablist">
+        <button class="seg active" data-drill="breath" type="button">Cột hơi</button>
+        <button class="seg" data-drill="match" type="button">Bắt tông</button>
+        <button class="seg" data-drill="scale" type="button">Chạy gam</button>
+      </div>
+
+      <!-- Breath -->
+      <div class="drill active" id="drill-breath">
+        <div class="card breath-card">
+          <div class="breath-circle" id="breathCircle">
+            <div class="breath-phase" id="breathPhase">Sẵn sàng</div>
+            <div class="breath-count" id="breathCount">--</div>
+          </div>
+          <div class="db-meter">
+            <div class="db-track"><div class="db-fill" id="dbFill"></div></div>
+            <div class="db-text"><span id="dbValue">-- dB</span><span id="breathRound"></span></div>
+          </div>
+          <div class="field-row">
+            <label for="breathRounds">Số hiệp</label>
+            <input type="number" id="breathRounds" min="1" max="10" value="3" inputmode="numeric">
+          </div>
+          <button class="btn btn-primary btn-block" id="btnBreath" type="button">Bắt đầu</button>
+          <div class="result-box hidden" id="breathResult"></div>
+        </div>
+        <p class="hint">Hít vào 4 giây → Giữ hơi 4 giây → Xì hơi "sss" đều 20 giây. Thanh dB càng ổn định thì cột hơi càng tốt.</p>
+      </div>
+
+      <!-- Pitch match -->
+      <div class="drill" id="drill-match">
+        <div class="card match-card">
+          <div class="match-target">
+            <div class="match-label">Nốt mục tiêu</div>
+            <div class="match-note" id="matchTarget">?</div>
+            <div class="match-sub" id="matchTargetSub">Bấm "Nốt mới" để bắt đầu</div>
+          </div>
+          <div class="cents-bar">
+            <div class="cents-track"><div class="cents-center"></div><div class="cents-marker" id="matchMarker"></div></div>
+            <div class="cents-scale"><span>Thấp</span><span id="matchLive">--</span><span>Cao</span></div>
+          </div>
+          <div class="match-score hidden" id="matchScore"></div>
+          <div class="btn-row">
+            <button class="btn btn-primary" id="btnMatchNew" type="button">Nốt mới</button>
+            <button class="btn" id="btnMatchReplay" type="button" disabled>Nghe lại</button>
+            <button class="btn" id="btnMatchSing" type="button" disabled>Hát lại</button>
+          </div>
+          <div class="match-history" id="matchHistory"></div>
+        </div>
+        <p class="hint" id="matchRangeHint">Nốt được chọn ngẫu nhiên trong quãng giọng của bạn (đo ở tab Quãng giọng).</p>
+      </div>
+
+      <!-- Scale -->
+      <div class="drill" id="drill-scale">
+        <div class="card">
+          <div class="scale-notes" id="scaleNotes"></div>
+          <div class="field-row">
+            <label for="scaleRoot">Nốt gốc</label>
+            <select id="scaleRoot"></select>
+          </div>
+          <div class="field-row">
+            <label for="scaleBpm">Tốc độ: <strong id="scaleBpmValue">90</strong> BPM</label>
+          </div>
+          <input type="range" id="scaleBpm" min="60" max="140" step="1" value="90">
+          <label class="check-row"><input type="checkbox" id="scaleAscend" checked> Tự nâng nửa cung sau mỗi lượt</label>
+          <button class="btn btn-primary btn-block" id="btnScale" type="button">Bắt đầu chạy gam</button>
+          <div class="result-box hidden" id="scaleResult"></div>
+        </div>
+        <p class="hint">Đô – Rê – Mi – Pha – Son – Pha – Mi – Rê – Đô. Nên đeo tai nghe để micro không bắt tiếng đàn.</p>
+      </div>
+    </section>
+
+    <!-- ============ MODULE D: STUDIO ============ -->
+    <section class="view" id="view-studio" data-view="studio">
+      <h1 class="view-title">Phòng thu</h1>
+      <div class="card">
+        <label class="btn btn-block file-btn">
+          <input type="file" id="beatFile" accept="audio/*,.mp3,.wav,.m4a,.ogg">
+          <span>📂 Chọn file beat (.mp3, .wav)</span>
+        </label>
+        <div class="file-name" id="beatName">Chưa chọn bài</div>
+        <audio id="beatAudio" preload="auto"></audio>
+
+        <div class="seek-wrap">
+          <div class="loop-region hidden" id="loopRegion"></div>
+          <input type="range" id="seekBar" min="0" max="1000" value="0" step="1" disabled>
+        </div>
+        <div class="time-row"><span id="timeCur">0:00</span><span id="loopInfo"></span><span id="timeDur">0:00</span></div>
+
+        <div class="transport">
+          <button class="btn btn-round" id="btnBack5" type="button" disabled aria-label="Lùi 5 giây">⏪</button>
+          <button class="btn btn-round btn-primary btn-play" id="btnPlay" type="button" disabled aria-label="Phát">▶</button>
+          <button class="btn btn-round" id="btnFwd5" type="button" disabled aria-label="Tới 5 giây">⏩</button>
+        </div>
+
+        <div class="btn-row">
+          <button class="btn" id="btnLoopA" type="button" disabled>[A]</button>
+          <button class="btn" id="btnLoopB" type="button" disabled>[B]</button>
+          <button class="btn btn-ghost" id="btnLoopClear" type="button" disabled>Bỏ lặp</button>
+        </div>
+
+        <div class="field-row">
+          <label for="speedSlider">Tốc độ: <strong id="speedValue">1.00x</strong></label>
+        </div>
+        <input type="range" id="speedSlider" min="0.75" max="1.25" step="0.05" value="1">
+
+        <div class="mix-grid">
+          <label>Âm lượng beat <input type="range" id="beatVol" min="0" max="1.5" step="0.05" value="0.9"></label>
+          <label>Âm lượng giọng (khi thu) <input type="range" id="vocalVol" min="0" max="2" step="0.05" value="1.2"></label>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="graph-head">
+          <h2 class="card-title">Đường cao độ</h2>
+          <span class="graph-note" id="graphNote">--</span>
+        </div>
+        <canvas id="pitchCanvas" class="pitch-canvas"></canvas>
+        <canvas id="waveCanvas" class="wave-canvas"></canvas>
+      </div>
+
+      <div class="card">
+        <button class="btn btn-block btn-record" id="btnRecord" type="button">⏺ Ghi âm</button>
+        <div class="rec-timer hidden" id="recTimer">00:00</div>
+        <div class="rec-list" id="recList"><p class="hint">Chưa có bản ghi nào.</p></div>
+      </div>
+      <p class="hint">Đeo tai nghe khi thu để giọng không lẫn tiếng beat và tránh hú. Bản ghi trộn giọng hát với beat.</p>
+    </section>
+  </main>
+
+  <nav class="tabbar" aria-label="Chức năng">
+    <button class="tab active" data-target="tuner" type="button">
+      <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9h2a7 7 0 0 1 14 0h2a9 9 0 0 0-9-9Zm1 9.27V7h-2v5.27A2 2 0 1 0 13 12.27Z" fill="currentColor"/></svg>
+      <span>Chỉnh tông</span>
+    </button>
+    <button class="tab" data-target="range" type="button">
+      <svg viewBox="0 0 24 24"><path d="M4 20h2V10H4v10Zm4 0h2V4H8v16Zm4 0h2v-7h-2v7Zm4 0h2V7h-2v13Z" fill="currentColor"/></svg>
+      <span>Quãng giọng</span>
+    </button>
+    <button class="tab" data-target="drills" type="button">
+      <svg viewBox="0 0 24 24"><path d="M3 5v14h18V5H3Zm4 12H5V7h2v10Zm4 0H9v-4h1V7h1v10Zm4 0h-2V7h1v6h1v4Zm4 0h-2v-4h1V7h1v10Z" fill="currentColor"/></svg>
+      <span>Luyện thanh</span>
+    </button>
+    <button class="tab" data-target="studio" type="button">
+      <svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6Z" fill="currentColor"/></svg>
+      <span>Phòng thu</span>
+    </button>
+  </nav>
+
+  <script src="pitch-processor.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
